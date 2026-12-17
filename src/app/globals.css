@@ -186,6 +186,39 @@ button:disabled { opacity: .48; }
 .icon-profile::after { content: ""; width: 7px; height: 5px; border-top: 1px solid; border-bottom: 1px solid; }
 .icon-help { font-size: .72rem; font-weight: 700; }
 .quiet-note { color: var(--muted-ink); font-size: .875rem; line-height: 1.5; margin: 0; }
+.privacy-notice {
+  margin-top: 16px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--header);
+}
+.privacy-notice, .privacy-details {
+  color: var(--muted-ink);
+  font-size: .9375rem;
+  line-height: 1.5;
+}
+.privacy-notice h2, .privacy-details h2 {
+  margin: 0 0 6px;
+  color: var(--ink);
+  font: 800 1rem/1.35 var(--display-font);
+}
+.privacy-modes { display: grid; gap: 8px; margin: 0; }
+.privacy-modes dt, .privacy-data strong { color: var(--ink); font-weight: 700; }
+.privacy-modes dd, .privacy-details p { margin: 0; }
+.privacy-details section + section {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.privacy-data { display: grid; gap: 8px; margin: 0; padding: 0 0 0 18px; list-style: disc; }
+.privacy-data li::marker { color: var(--clinical); }
+.privacy-actions button { min-width: 0; }
+@media (max-width: 440px) {
+  .paired-actions.privacy-actions { flex-wrap: nowrap; gap: 6px; }
+  .privacy-actions .secondary { padding-inline: 3px; text-align: left; }
+  .privacy-actions .primary { flex: 1 1 0; padding-inline: 8px; text-align: center; }
+}
 .study-actions {
   display: flex;
   flex-wrap: wrap;

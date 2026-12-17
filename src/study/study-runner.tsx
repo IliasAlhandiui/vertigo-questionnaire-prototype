@@ -414,14 +414,47 @@ export function StudyRunner() {
           <li><span className="overview-icon icon-help" aria-hidden="true">?</span>{t.helpTask}</li>
         </ul>
         <p className="quiet-note">{t.introNote}</p>
+        <section className="privacy-notice" aria-labelledby="privacy-title">
+          <h2 id="privacy-title">{t.privacyTitle}</h2>
+          <dl className="privacy-modes">
+            <div><dt>{t.privacyPracticeTitle}</dt><dd>{t.privacyPractice}</dd></div>
+            <div><dt>{t.localTitle}</dt><dd>{t.privacyOptional}</dd></div>
+          </dl>
+        </section>
       </>
     );
     actions = <><button className="primary" onClick={() => start(false)}>{t.practice}</button>
       <button className="text-button" onClick={() => show("permission")}>{t.localMode}</button></>;
   } else if (phase === "permission") {
-    content = <>{title(t.localTitle)}<p className="description">{t.localBody}</p></>;
-    actions = <><button className="primary" onClick={() => start(true)}>{t.localAccept}</button>
-      <button className="text-button" onClick={() => show("intro")}>{t.localCancel}</button></>;
+    content = (
+      <>
+        <p className="section-label">{t.localTitle}</p>
+        {title(t.privacyTitle)}
+        <p className="description">{t.privacyPurpose}</p>
+        <div className="privacy-details">
+          <section aria-labelledby="privacy-data-title">
+            <h2 id="privacy-data-title">{t.privacyDataTitle}</h2>
+            <ul className="privacy-data">
+              {t.privacyData.map(({ label, text }) => (
+                <li key={label}><strong>{label}</strong><p>{text}</p></li>
+              ))}
+            </ul>
+          </section>
+          <section aria-labelledby="privacy-storage-title">
+            <h2 id="privacy-storage-title">{t.privacyStorageTitle}</h2>
+            <p>{t.privacyStorage}</p>
+          </section>
+          <section aria-labelledby="privacy-withdrawal-title">
+            <h2 id="privacy-withdrawal-title">{t.privacyWithdrawalTitle}</h2>
+            <p>{t.privacyWithdrawal}</p>
+          </section>
+        </div>
+      </>
+    );
+    actions = <div className="paired-actions privacy-actions">
+      <button className="secondary" onClick={() => show("intro")}>{t.localCancel}</button>
+      <button className="primary" onClick={() => start(true)}>{t.localAccept}</button>
+    </div>;
   } else if (phase === "profile") {
     content = (
       <>
