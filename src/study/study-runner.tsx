@@ -93,6 +93,7 @@ export function StudyRunner() {
   const heading = useRef<HTMLHeadingElement>(null);
   const startedRun = useRef<0 | 1 | null>(null);
   const questionContent = useRef<HTMLElement>(null);
+  const studyHeader = useRef<HTMLElement>(null);
 
   const t = copy[lang];
   const run = setup.runs[runIndex];
@@ -110,6 +111,22 @@ export function StudyRunner() {
   useEffect(() => {
     document.documentElement.lang = lang;
   }, [lang]);
+
+  useEffect(() => {
+    const header = studyHeader.current;
+    if (!header) return;
+    const updateHeight = () => {
+      const height = Math.ceil(header.getBoundingClientRect().height);
+      document.documentElement.style.setProperty("--study-header-height", `${height}px`);
+    };
+    updateHeight();
+    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(updateHeight);
+    observer?.observe(header);
+    return () => {
+      observer?.disconnect();
+      document.documentElement.style.removeProperty("--study-header-height");
+    };
+  }, []);
 
   useEffect(() => {
     if (screenKey.startsWith("intro-")) return;
@@ -141,8 +158,12 @@ export function StudyRunner() {
 
   useEffect(() => {
     if (!captureActive || phase !== "questions" || typeof IntersectionObserver === "undefined") return;
+    const header = studyHeader.current;
+    const prompts = questionContent.current?.querySelectorAll("[data-question-id] legend");
     const active = new Set<string>();
-    const observer = new IntersectionObserver((entries) => {
+    let observer: IntersectionObserver | undefined;
+    let previousOffset = -1;
+    const onVisibilityChange: IntersectionObserverCallback = (entries) => {
       for (const entry of entries) {
         const id = entry.target.closest<HTMLElement>("[data-question-id]")?.dataset.questionId;
         if (!id) continue;
@@ -152,9 +173,25 @@ export function StudyRunner() {
         else active.delete(id);
         telemetry.current?.record("question_visibility_changed", { question: id, visible, stage, run: runIndex + 1, screen: page + 1 });
       }
-    }, { threshold: 0.6 });
-    questionContent.current?.querySelectorAll("[data-question-id] legend").forEach((prompt) => observer.observe(prompt));
-    return () => observer.disconnect();
+    };
+    const observePrompts = () => {
+      const offset = Math.ceil(header?.getBoundingClientRect().height ?? 0);
+      if (offset === previousOffset) return;
+      previousOffset = offset;
+      observer?.disconnect();
+      const visibility = new IntersectionObserver(onVisibilityChange, {
+        threshold: 0.6, rootMargin: `-${offset}px 0px 0px 0px`,
+      });
+      observer = visibility;
+      prompts?.forEach((prompt) => visibility.observe(prompt));
+    };
+    observePrompts();
+    const resize = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(observePrompts);
+    if (header) resize?.observe(header);
+    return () => {
+      resize?.disconnect();
+      observer?.disconnect();
+    };
   }, [captureActive, page, phase, runIndex, stage]);
 
   function record(type: EventName, payload: EventPayload = {}) {
@@ -599,33 +636,37 @@ export function StudyRunner() {
 
   return (
     <div className="study-page" lang={lang} data-theme={darkMode ? "dark" : "light"}>
-      <header className="top-bar">
-        <div className="top-bar-inner">
-          <div className="wordmark">VertiGO</div>
-          <span className="header-caption">{t.study}</span>
-          <div className="header-controls">
-            {phase === "intro" || phase === "permission" ? (
-              <div className="language-toggle" role="group" aria-label={lang === "en" ? "Language" : "Sprache"}>
-                <button type="button" lang="en" aria-label="English" aria-pressed={lang === "en"} onClick={() => setLang("en")}>EN</button>
-                <button type="button" lang="de" aria-label="Deutsch" aria-pressed={lang === "de"} onClick={() => setLang("de")}>DE</button>
-              </div>
-            ) : phase !== "complete" && (
-              <button className="text-button end-session" onClick={exit}>{localTest ? t.withdraw : t.leave}</button>
-            )}
-            <button type="button" className="theme-toggle" role="switch" aria-checked={darkMode}
-              onClick={() => setDarkMode((current) => !current)}>
-              <span>{lang === "de" ? "Dunkelmodus" : "Dark mode"}</span><span className="theme-track" aria-hidden="true" />
-            </button>
+      <header ref={studyHeader} className="study-header">
+        <div className="top-bar">
+          <div className="top-bar-inner">
+            <div className="wordmark">VertiGO</div>
+            <span className="header-caption">{t.study}</span>
+            <div className="header-controls">
+              {phase === "intro" || phase === "permission" ? (
+                <div className="language-toggle" role="group" aria-label={lang === "en" ? "Language" : "Sprache"}>
+                  <button type="button" lang="en" aria-label="English" aria-pressed={lang === "en"} onClick={() => setLang("en")}>EN</button>
+                  <button type="button" lang="de" aria-label="Deutsch" aria-pressed={lang === "de"} onClick={() => setLang("de")}>DE</button>
+                </div>
+              ) : phase !== "complete" && (
+                <button className="text-button end-session" onClick={exit}>{localTest ? t.withdraw : t.leave}</button>
+              )}
+              <button type="button" className="theme-toggle" role="switch" aria-checked={darkMode}
+                onClick={() => setDarkMode((current) => !current)}>
+                <span>{lang === "de" ? "Dunkelmodus" : "Dark mode"}</span><span className="theme-track" aria-hidden="true" />
+              </button>
+            </div>
           </div>
         </div>
-      </header>
-      <main className="study-shell">
-        <article className="study-panel" aria-label={t.study}>
-          {showsProgress && (
+        {showsProgress && (
+          <div className="progress-shell">
             <CatalogueProgress answers={answers} branch={branch}
               current={phase === "questions" ? stage : phase === "transition" ? "a" : undefined}
               lang={lang} run={runIndex + 1} />
-          )}
+          </div>
+        )}
+      </header>
+      <main className={showsProgress ? "study-shell with-progress" : "study-shell"}>
+        <article className="study-panel" aria-label={t.study}>
           <section ref={questionContent} className="study-content">{content}</section>
           <footer className="study-actions">{actions}</footer>
         </article>
