@@ -40,7 +40,18 @@ function timingFor(events: readonly StudyEvent[]) {
   return timing;
 }
 
-export function createLocalRecorder(language: Language, now = () => performance.now(), id = () => crypto.randomUUID()) {
+function createTelemetryId() {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+
+  // LAN HTTP can use getRandomValues even when randomUUID requires HTTPS.
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40; // UUID version 4
+  bytes[8] = (bytes[8] & 0x3f) | 0x80; // UUID variant
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join("-");
+}
+
+export function createLocalRecorder(language: Language, now = () => performance.now(), id = createTelemetryId) {
   const sessionId = id();
   const startedAt = now();
   const events: StudyEvent[] = [];
