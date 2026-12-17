@@ -1,0 +1,4 @@
+{
+  "installOn": ["make-prototype/package.json", "make-prototype/pnpm-lock.yaml"],
+  "restartOn": []
+}

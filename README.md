@@ -25,3 +25,15 @@ npm run build
 
 - [Implementation plan](docs/superpowers/plans/2026-12-17-vertigo-prototype.md)
 - [VertiGO_UX_Study_Roadmap_Updated(2).pdf](https://chatgpt.com/library?file_id=libfile_7f7afc3f1ec48191a43a20f2d57219d6&account_id=personal)
+
+## Figma Make prototype
+
+The standalone Vite prototype is in [`make-prototype/`](make-prototype/). The bilingual Next.js app remains at the repository root. The Figma Make preview runs the Vite prototype.
+
+```sh
+cd make-prototype
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+Open the URL printed by Vite (by default, `http://localhost:8443`). Use Node.js 22.12 or newer in the 22.x series and pnpm 10. To work on the prototype in Codex, start Codex from `make-prototype/`.

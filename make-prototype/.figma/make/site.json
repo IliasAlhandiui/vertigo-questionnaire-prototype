@@ -1,0 +1,10 @@
+{
+  "description": "A mobile-first VertiGO prototype helps usability study participants complete staged questionnaires, correct answers, track progress, and explore term help.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
