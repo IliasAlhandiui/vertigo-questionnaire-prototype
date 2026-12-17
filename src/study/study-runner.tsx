@@ -6,6 +6,7 @@ import { copy } from "./copy";
 import { catalogueA, catalogueB, profiles, terms, yesNo } from "./fixtures";
 import type { Answers, Branch, Language, Question, Stage } from "./fixtures";
 import { assignment, getBranch, getQuestions, moveToBranch, pagesFor, scoreRun, scoreTerm } from "./model";
+import { CatalogueProgress, StudyIcon } from "./study-visuals";
 import { createLocalRecorder } from "./telemetry";
 import type { EventName } from "./telemetry";
 
@@ -66,6 +67,7 @@ function Rating({ label, group, value, onChange, low, high }: {
 
 export function StudyRunner() {
   const [lang, setLang] = useState<Language>("en");
+  const [darkMode, setDarkMode] = useState(false);
   const [phase, setPhase] = useState<Phase>("intro");
   const [setup, setSetup] = useState(() => assignment(0, 0));
   const [runIndex, setRunIndex] = useState<0 | 1>(0);
@@ -102,8 +104,6 @@ export function StudyRunner() {
   const currentQuestions = pages[page] ?? [];
   const applicable = branch ? [...catalogueA, ...catalogueB[branch]] : catalogueA;
   const missing = applicable.filter((question) => !answers[question.id]);
-  const sectionName = `${t.catalogue} ${stage.toUpperCase()}`;
-  const answered = questions.filter((question) => answers[question.id]).length;
   const screenKey = `${phase}-${runIndex}-${stage}-${page}-${termIndex}`;
   const captureActive = localTest && phase !== "complete";
 
@@ -387,8 +387,8 @@ export function StudyRunner() {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  function title(text: string) {
-    return <h1 ref={heading} tabIndex={-1}>{text}</h1>;
+  function title(text: string, className?: string) {
+    return <h1 ref={heading} tabIndex={-1} className={className}>{text}</h1>;
   }
 
   const profilePanel = (
@@ -405,7 +405,6 @@ export function StudyRunner() {
   if (phase === "intro") {
     content = (
       <>
-        <div className="intro-mark" aria-hidden="true"><span /><span /><span /><i /></div>
         <p className="section-label">{t.study}</p>
         {title(t.introTitle)}
         <p className="description">{t.introBody}</p>
@@ -437,12 +436,13 @@ export function StudyRunner() {
   } else if (phase === "questions") {
     content = (
       <>
-        <div className="progress-meta"><span>{sectionName}</span><span>{answered} / {questions.length} {t.answered}</span></div>
-        <progress value={answered} max={questions.length || 1} aria-label={`${sectionName} · ${t.answered}`} />
-        {title(`${t.question} ${page * (run.variant === "single" ? 1 : 2) + 1}${currentQuestions.length > 1 ? `–${page * 2 + currentQuestions.length}` : ""}`)}
+        {title(`${t.catalogue} ${stage.toUpperCase()}`, "sr-only")}
         {profilePanel}
-        {currentQuestions.map((question) => (
+        {currentQuestions.map((question, index) => (
           <div className="question-block" key={question.id} data-question-id={question.id}>
+            <p className="question-number">
+              {t.question} {page * (run.variant === "single" ? 1 : 2) + index + 1} {lang === "de" ? "von" : "of"} {questions.length}
+            </p>
             <ChoiceList label={question.title[lang]} group={question.id} options={question.options}
               lang={lang} value={answers[question.id]} onChange={(value) => selectAnswer(question, value)} />
             {stage === "b" && question.id === questions.at(-1)?.id && !answers[question.id]
@@ -453,15 +453,15 @@ export function StudyRunner() {
       </>
     );
     actions = <div className="paired-actions">
-      <button className="secondary" onClick={previousQuestionPage}>{t.back}</button>
-      <button className="primary" onClick={nextQuestionPage}>{t.next}</button>
+      <button className="secondary" onClick={previousQuestionPage}><StudyIcon name="left" />{t.back}</button>
+      <button className="primary" onClick={nextQuestionPage}>{t.next}<StudyIcon name="right" /></button>
     </div>;
   } else if (phase === "transition") {
     content = <><p className="section-label">{t.catalogue} B</p>{title(t.transitionTitle)}
       <p className="description">{t.transitionBody}</p>{profilePanel}</>;
     actions = <div className="paired-actions">
-      <button className="secondary" onClick={() => openPage("a", pagesFor(catalogueA, run.variant).length - 1)}>{t.back}</button>
-      <button className="primary" onClick={() => beginStage("b")}>{t.transitionButton}</button>
+      <button className="secondary" onClick={() => openPage("a", pagesFor(catalogueA, run.variant).length - 1)}><StudyIcon name="left" />{t.back}</button>
+      <button className="primary" onClick={() => beginStage("b")}>{t.transitionButton}<StudyIcon name="right" /></button>
     </div>;
   } else if (phase === "review") {
     content = (
@@ -470,20 +470,29 @@ export function StudyRunner() {
         <p className="description">{missing.length ? t.reviewBody : t.reviewReady}</p>
         {profilePanel}
         {!missing.length && <p className="notice">{profile.correction[lang]}</p>}
-        <ul className="review-list">
-          {applicable.map((question) => {
-            const value = question.options.find((option) => option.id === answers[question.id]);
-            return <li key={question.id}><div>
-              <span>{question.title[lang]}</span>
-              <strong className={value ? "" : "missing"}>{value?.label[lang] ?? t.missing}</strong>
-            </div><button className="text-button" aria-label={`${t.edit} · ${question.title[lang]}`}
-              onClick={() => editAnswer(question)}>{t.edit}</button></li>;
-          })}
-        </ul>
+        {(["a", "b"] as const).map((catalogue) => {
+          const reviewQuestions = getQuestions(catalogue, branch);
+          if (!reviewQuestions.length) return null;
+          return (
+            <section className="review-group" key={catalogue}>
+              <h2>{t.catalogue} {catalogue.toUpperCase()}</h2>
+              <ul className="review-list">
+                {reviewQuestions.map((question) => {
+                  const value = question.options.find((option) => option.id === answers[question.id]);
+                  return <li key={question.id}><div>
+                    <span>{question.title[lang]}</span>
+                    <strong className={value ? "" : "missing"}>{value?.label[lang] ?? t.missing}</strong>
+                  </div><button className="text-button" aria-label={`${t.edit} · ${question.title[lang]}`}
+                    onClick={() => editAnswer(question)}><StudyIcon name="edit" />{t.edit}</button></li>;
+                })}
+              </ul>
+            </section>
+          );
+        })}
         {alert}
       </>
     );
-    actions = <button className="primary" onClick={finishRun}>{t.reviewAction}</button>;
+    actions = <button className="primary" onClick={finishRun}>{t.reviewAction}<StudyIcon name="right" /></button>;
   } else if (phase === "edit" && edit) {
     content = <>{title(t.edit)}{profilePanel}
       {!missing.length && edit.id === "a-company" && <p className="notice">{profile.correction[lang]}</p>}
@@ -523,7 +532,7 @@ export function StudyRunner() {
       {title(t.termTitle)}
       <button className={`term-button ${help.affordance === "signposted" ? "signposted" : ""}`}
         aria-expanded={helpOpen} aria-controls="term-definition" onClick={toggleHelp}>
-        {term.name[lang]}{help.affordance === "signposted" && <span aria-hidden="true">?</span>}
+        {term.name[lang]}{help.affordance === "signposted" && <StudyIcon name="help" />}
       </button>
       <p className="notice" id="term-definition" hidden={!helpOpen}>{term.definition[lang]}</p>
       <div className="term-hint">{hint ? <p className="quiet-note" role="status">{t.hint}</p>
@@ -553,21 +562,41 @@ export function StudyRunner() {
       <button className={localTest ? "text-button" : "primary"} onClick={exit}>{t.returnHome}</button></>;
   }
 
+  const showsProgress = phase === "questions" || phase === "transition" || phase === "review" || phase === "edit";
+
   return (
-    <main className="study-shell" lang={lang}>
+    <div className="study-page" lang={lang} data-theme={darkMode ? "dark" : "light"}>
       <header className="top-bar">
-        <div className="wordmark"><span className="brand-icon" aria-hidden="true" />VertiGO</div>
-        {phase === "intro" || phase === "permission" ? (
-          <div className="language-toggle" role="group" aria-label={lang === "en" ? "Language" : "Sprache"}>
-            <button type="button" lang="en" aria-label="English" aria-pressed={lang === "en"} onClick={() => setLang("en")}>EN</button>
-            <button type="button" lang="de" aria-label="Deutsch" aria-pressed={lang === "de"} onClick={() => setLang("de")}>DE</button>
+        <div className="top-bar-inner">
+          <div className="wordmark">VertiGO</div>
+          <span className="header-caption">{t.study}</span>
+          <div className="header-controls">
+            {phase === "intro" || phase === "permission" ? (
+              <div className="language-toggle" role="group" aria-label={lang === "en" ? "Language" : "Sprache"}>
+                <button type="button" lang="en" aria-label="English" aria-pressed={lang === "en"} onClick={() => setLang("en")}>EN</button>
+                <button type="button" lang="de" aria-label="Deutsch" aria-pressed={lang === "de"} onClick={() => setLang("de")}>DE</button>
+              </div>
+            ) : phase !== "complete" && (
+              <button className="text-button end-session" onClick={exit}>{localTest ? t.withdraw : t.leave}</button>
+            )}
+            <button type="button" className="theme-toggle" role="switch" aria-checked={darkMode}
+              onClick={() => setDarkMode((current) => !current)}>
+              <span>{lang === "de" ? "Dunkelmodus" : "Dark mode"}</span><span className="theme-track" aria-hidden="true" />
+            </button>
           </div>
-        ) : phase !== "complete" && (
-          <button className="text-button end-session" onClick={exit}>{localTest ? t.withdraw : t.leave}</button>
-        )}
+        </div>
       </header>
-      <section ref={questionContent} className={`study-content ${phase === "intro" ? "intro" : ""}`}>{content}</section>
-      <footer className="study-actions">{actions}</footer>
-    </main>
+      <main className="study-shell">
+        <article className="study-panel" aria-label={t.study}>
+          {showsProgress && (
+            <CatalogueProgress answers={answers} branch={branch}
+              current={phase === "questions" ? stage : phase === "transition" ? "a" : undefined}
+              lang={lang} run={runIndex + 1} />
+          )}
+          <section ref={questionContent} className="study-content">{content}</section>
+          <footer className="study-actions">{actions}</footer>
+        </article>
+      </main>
+    </div>
   );
 }
